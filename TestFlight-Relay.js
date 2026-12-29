@@ -1249,19 +1249,20 @@ const handleDetails = req => {
   const output = [];
   for (const id of ids) {
     const selectionKey = key("selection", device, incomingOwner, id);
-    const selected = snapshot.candidates[id].find(candidate => {
-      const detail =
-        details[
-          key(
-            "detail",
-            accountDevice(candidate.owner),
-            candidate.owner,
-            contexts[candidate.owner].dsId,
-            id
-          )
-        ];
-      return validDetail(detail);
-    });
+    // 多账号同 App 时选 iOS 构建最新的一家，避免旧构建账号被选中假报更新。
+    const iosBuildRank = detail => {
+      const build = (detail?.platforms || []).find(p => isIOSPlatform(p))?.build;
+      if (!build) return -1;
+      const version = String(build.cfBundleVersion || "").split(".").map(n => parseInt(n, 10) || 0);
+      return version.reduce((rank, part) => rank * 100000 + part, 0) + Number(build.id || 0) / 1e12;
+    };
+    const selected = snapshot.candidates[id]
+      .map(candidate => ({
+        candidate,
+        detail: details[key("detail", accountDevice(candidate.owner), candidate.owner, contexts[candidate.owner].dsId, id)],
+      }))
+      .filter(entry => validDetail(entry.detail))
+      .sort((a, b) => iosBuildRank(b.detail) - iosBuildRank(a.detail))[0]?.candidate;
     if (!selected) {
       removals.push(selectionKey);
       const original = snapshot.candidates[id]
