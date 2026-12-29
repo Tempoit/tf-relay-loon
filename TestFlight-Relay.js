@@ -407,6 +407,7 @@ const patchBuild = build => {
  */
 const patchDetail = detail => {
   const result = clone(detail);
+  try { notify("TF platform-debug", (result.name || result.appId || "?") + ": " + (result.platforms || []).map(p => p.name).join(",")); } catch {}
   if (Array.isArray(result.platforms))
     result.platforms = result.platforms.filter(isIOSPlatform);
   for (const platform of result.platforms || []) {
