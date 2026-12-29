@@ -402,15 +402,6 @@ const patchBuild = build => {
  */
 const patchDetail = detail => {
   const result = clone(detail);
-  try {
-    for (const platform of result.platforms || []) {
-      notify("TF compat-debug", "platform=" + platform.name +
-        " platformKeys=" + Object.keys(platform).join(",") +
-        " buildKeys=" + (platform.build ? Object.keys(platform.build).join(",") : "none") +
-        " buildCompat=" + JSON.stringify(Object.fromEntries(Object.entries(platform.build || {}).filter(([k]) => /compat|install|device|family|platform|os/i.test(k)))));
-    }
-    notify("TF compat-debug", "detailKeys=" + Object.keys(result).join(","));
-  } catch (e) { console.log("[TF-Relay][compat-debug] log failed"); }
   for (const platform of result.platforms || []) {
     if (platform.build) patchBuild(platform.build);
   }
@@ -2468,13 +2459,25 @@ const main = async () => {
     }
 
     const response = await routeRequest(req)
+    // 2026-12-29：出口全量递归兼容补丁，覆盖未知接口/透明转发/索引等绕过 patchDetail 的路径。
+    const patchOutgoing = result => {
+      try {
+        const body = result?.response?.body;
+        if (typeof body === "string" && body.trim().startsWith("{")) {
+          const payload = exactParse(body);
+          patchCompatibleDeep(payload);
+          result.response.body = JSON.stringify(payload);
+        }
+      } catch {}
+      return result;
+    };
     if (response) {
       if (response.response?.status === 426)
         notify("TestFlight 中转：版本不支持", exactParse(response.response.body).error?.message || "请检查 TestFlight 版本，最低支持 4.4.1");
-      return finish(response)
+      return finish(patchOutgoing(response))
     }
 
-    finish(await forwardRequest(req))
+    finish(patchOutgoing(await forwardRequest(req)))
   } catch (error) {
     if (error?.status === 426) notify("TestFlight 中转：版本不支持", error.message);
     logError(error);
