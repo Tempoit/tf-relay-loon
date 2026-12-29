@@ -409,7 +409,6 @@ const patchBuild = build => {
  */
 const patchDetail = detail => {
   const result = clone(detail);
-  try { if (/alma/i.test(result.name || "")) notify("TF alma-debug", (result.platforms || []).map(p => p.name + "=" + (p.build?.cfBundleShortVersion || "?") + "(" + (p.build?.cfBundleVersion || "?") + ")").join(" ")); } catch {}
   if (Array.isArray(result.platforms))
     result.platforms = result.platforms.filter(isIOSPlatform);
   for (const platform of result.platforms || []) {
