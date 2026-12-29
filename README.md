@@ -2,7 +2,7 @@
 
 把 [ScriptingApp/Community-Scripts](https://github.com/ScriptingApp/Community-Scripts) 的 **TestFlight 中转脚本**（原本是 Surge 模块）适配到 **Loon** 的分发仓库。
 
-- 脚本本体：`TestFlight-Relay.js`（上游 `module/scripts/TestFlight-Relay.js` + 两处平台补丁）
+- 脚本本体：`TestFlight-Relay.js`（上游 `module/scripts/TestFlight-Relay.js` + Loon 平台适配与行为修复补丁，见下）
 - Loon 插件：`TestFlight-Relay.plugin`
 
 > Surge 用户请直接用上游官方 `.sgmodule`，**不需要**这个仓库。
@@ -15,6 +15,10 @@ TestFlight 的「多账号 + 中转」方案：插件拦截 TestFlight 发往 `h
 - 给 TestFlight：`/v1/session/authenticate`、`/v1/appCategories`、`/v4/accounts/{id}/apps` 等
 
 账号上下文（Cookie / AMD / kbSync）**只保存在本机 Loon 的持久化存储**（`tf.accounts` / `tf.apps` / `tf.details` / `tf.tasks`），不会上传到任何服务器，也不会进入本仓库。
+
+## 配套脚本
+
+本插件是中转服务，需配合 Scripting 脚本「TestFlight魔法攻击-远程回环版」使用，脚本仓库：[Tempoit/testflight-magic](https://github.com/Tempoit/testflight-magic)。只装插件、没有脚本启动 TestFlight，不会有账号数据。
 
 ## 安装
 
@@ -64,6 +68,15 @@ Loon 没有 `$task`，原逻辑会把改写后的请求（`http://tf-relay.test/
 
 脚本里搜 `[Loon 补丁]` 可定位这两处。
 
+### 行为修复（2026-12-29，真机验证）
+
+除上面两处平台适配外，脚本还包含以下修复（Apple 服务端下发变化后实测必需）：
+
+- 出口全量递归兼容补丁：所有 JSON 响应中 compatible/installable 类 false 改 true，并删除 Apple 新增的 `compatibilityMessage` 字段（保险项）；正文无相关字样时快速跳过，防拖慢启动。
+- 详情只保留 iOS 平台；无 iOS 平台的 App（如 tvOS-only）保持不兼容，不被出口补丁翻转进「正在测试」列表。
+- 多账号同 App 时选 iOS 构建最新的一家，避免旧构建账号被选中假报「更新」。
+- 详情缓存 1 小时 TTL：etag 不变构建也可能已更新，过期强制重拉，避免旧构建假报「更新」（脚本内「刷新数据」只刷索引，不刷详情）。
+
 ## 自查（不上 TestFlight 也能验证）
 
 在设备上（Loon 开启）访问：
@@ -85,10 +98,10 @@ Loon 没有 `$task`，原逻辑会把改写后的请求（`http://tf-relay.test/
 先确认插件已启用、脚本已下载成功；再自查上表。仍不行请看下一节回滚。
 
 **改脚本后怎么生效**
-直接改本仓库的 `TestFlight-Relay.js`，插件指向 `@main` 无需改动。jsDelivr 有缓存，急用把链接换成 `@<commit-sha>`。
+直接改本仓库的 `TestFlight-Relay.js`，插件指向 `@main` 无需改动。注意 Loon 本身会缓存 `@main` 旧脚本，刷新不一定拿到新版；行为没变时删掉插件、用同一链接重新添加。急用也可临时把插件链接换成带提交号的 `@<commit-sha>`，验证完恢复 `@main`。
 
 **上游更新了怎么办**
-重新取上游 `module/scripts/TestFlight-Relay.js`，重新打上面两处补丁（搜 `$task` / `this.$request` 即可定位）。
+不能整文件覆盖（会丢掉平台适配与行为修复）。先 diff 上游 `module/scripts/TestFlight-Relay.js`，再保留本仓库的补丁逐项合并；合并后真机验证不兼容区、更新按钮与启动速度。
 
 **想恢复原状**
 停用本插件，重新启用上游模块/转换版插件即可；中转里的账号数据不受影响。要清空账号用脚本里的「⋯ → 重置登录」。
@@ -99,7 +112,7 @@ Loon 没有 `$task`，原逻辑会把改写后的请求（`http://tf-relay.test/
 ## 来源与致谢
 
 - 脚本与协议实现：[@ScriptingApp/Community-Scripts](https://github.com/ScriptingApp/Community-Scripts) 的 `module/scripts/TestFlight-Relay.js`、`module/TestFlight-Relay.sgmodule`，版权归原作者。
-- 本仓库仅做 Loon 兼容性适配（上列两处），未改变业务逻辑。
+- 本仓库做 Loon 兼容性适配与上列行为修复，未改变中转协议与账号逻辑。
 - 上游仓库当前未附带 LICENSE 文件；如原作者有任何异议，请提 issue，会立即调整或下线。
 
 ## 免责声明
@@ -108,7 +121,7 @@ Loon 没有 `$task`，原逻辑会把改写后的请求（`http://tf-relay.test/
 
 ## 许可
 
-- 本仓库的**适配部分**（两处 `[Loon 补丁]`、`.plugin`、README、LICENSE）采用 **MIT**，见 [LICENSE](LICENSE)。
+- 本仓库的**适配部分**（平台适配与行为修复补丁、`.plugin`、README、LICENSE）采用 **MIT**，见 [LICENSE](LICENSE)。
 - `TestFlight-Relay.js` 的**脚本主体**来自 [Community-Scripts](https://github.com/ScriptingApp/Community-Scripts)，版权归原作者，上游当前未附带 LICENSE；MIT 不改变也不主张该部分版权。
 - 原作者如有异议，提 issue 即调整或下线。
 
@@ -118,11 +131,13 @@ Loon 没有 `$task`，原逻辑会把改写后的请求（`http://tf-relay.test/
 
 **TestFlight Relay — Loon build.** A Loon-compatible distribution of the TestFlight relay script from [ScriptingApp/Community-Scripts](https://github.com/ScriptingApp/Community-Scripts) (originally a Surge module).
 
-- `TestFlight-Relay.js` — upstream `module/scripts/TestFlight-Relay.js` plus two Loon compatibility patches
+- `TestFlight-Relay.js` — upstream `module/scripts/TestFlight-Relay.js` plus Loon compatibility and behavior-fix patches (see below)
 - `TestFlight-Relay.plugin` — importable Loon plugin
 - Surge users should keep using the upstream `.sgmodule`; this repo is not needed there.
 
 **What it does.** The plugin intercepts TestFlight's requests to `http://tf-relay.test/...` and answers them locally, while also exposing the control API used by the “TestFlight 魔法攻击” Scripting script (`/api/v1/store-accounts`, `/api/v1/control/*`). Account material (cookies, AMD, kbSync) stays in the local Loon persistent store (`tf.accounts` / `tf.apps` / `tf.details` / `tf.tasks`) and is never uploaded anywhere.
+
+**Companion script.** This plugin is the relay service; it needs the Scripting script “TestFlight魔法攻击-远程回环版” ([Tempoit/testflight-magic](https://github.com/Tempoit/testflight-magic)) to launch TestFlight. The plugin alone produces no account data.
 
 **Install.**
 
@@ -140,6 +155,8 @@ Requires Loon **≥ 3.5.1 (983)** (the plugin uses the new Script syntax: `reque
 
 Search `[Loon 补丁]` in the script to locate both.
 
+**Behavior fixes (2026-12-29, verified on device).** Beyond the two platform patches: a full recursive compatibility patch on every JSON response (`compatible`/`installable` false→true, strips Apple's new `compatibilityMessage`, fast-skips bodies without those keywords); app details keep only the iOS platform, and apps without an iOS platform (e.g. tvOS-only) stay incompatible instead of being flipped into the testing list; when several accounts have the same app, the one with the newest iOS build wins; detail cache has a 1-hour TTL because builds can change without the etag changing, which otherwise shows a stale “Update” button.
+
 **Self-check endpoints** (no need to launch TestFlight):
 
 | Endpoint | Expected |
@@ -151,9 +168,9 @@ Search `[Loon 补丁]` in the script to locate both.
 
 Do not use the root path `http://tf-relay.test/` as a health check — the script has no route for `/` and falls through to the forwarding branch.
 
-**Updating.** Edit `TestFlight-Relay.js` in this repo; the plugin points at `@main`, so no plugin change is needed. jsDelivr caches, so pin `@<commit-sha>` when you need it immediately. When upstream changes, re-apply the two patches (search `$task` / `this.$request`).
+**Updating.** Edit `TestFlight-Relay.js` in this repo; the plugin points at `@main`, so no plugin change is needed. Loon itself caches the `@main` script, so if behavior does not change, delete the plugin and re-add it from the same link; pin `@<commit-sha>` when you need it immediately. When upstream changes, do not overwrite the whole file — diff upstream and merge while keeping this repo's platform and behavior-fix patches, then verify on device.
 
-**Credits.** Script and protocol work by the [Community-Scripts](https://github.com/ScriptingApp/Community-Scripts) authors; this repo only adds Loon compatibility. See [LICENSE](LICENSE).
+**Credits.** Script and protocol work by the [Community-Scripts](https://github.com/ScriptingApp/Community-Scripts) authors; this repo adds Loon compatibility and the behavior fixes above. See [LICENSE](LICENSE).
 
 **Disclaimer.** For personal study and use only. Relay/multi-account setups may violate Apple's terms of service; you bear the account risk. Never paste cookies, AMD, kbSync, passwords or any credentials into this repo or its issues.
 
