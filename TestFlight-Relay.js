@@ -2465,7 +2465,8 @@ const main = async () => {
     const patchOutgoing = result => {
       try {
         const body = result?.response?.body;
-        if (typeof body === "string" && body.trim().startsWith("{")) {
+        // 快速跳过：正文不含兼容相关字样时不解析，避免大响应全量 JSON 解析拖慢启动。
+        if (typeof body === "string" && body.trim().startsWith("{") && /ompatib|nstallable/i.test(body)) {
           const payload = exactParse(body);
           patchCompatibleDeep(payload);
           result.response.body = JSON.stringify(payload);
