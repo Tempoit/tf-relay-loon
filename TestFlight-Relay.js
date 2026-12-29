@@ -348,11 +348,14 @@ const available = build =>
  * 共用于索引展示与本批详情筛选，多个账号先筛有效来源再按 appId 去重。
  * @param {*} detail @returns {boolean}
  */
+// 2026-12-29：账号设备模板为 Mac，Apple 返回全平台构建；只认 iOS 平台，
+// 否则 tvOS/macOS App 会混入列表、iOS App 显示其他平台的旧构建为更新。
+const isIOSPlatform = platform => /^ios$/i.test(String(platform?.name || ""));
 const validDetail = detail =>
   !!detail &&
   detail.previouslyTested !== true &&
   Array.isArray(detail.platforms) &&
-  detail.platforms.some(platform => available(platform.build));
+  detail.platforms.some(platform => isIOSPlatform(platform) && available(platform.build));
 /** 仅同官方 etag 的详情能作为已知状态；旧版本缓存不能排除变化条目。
  * @param {*} cache @param {*} etag @returns {boolean}
  */
@@ -404,6 +407,8 @@ const patchBuild = build => {
  */
 const patchDetail = detail => {
   const result = clone(detail);
+  if (Array.isArray(result.platforms))
+    result.platforms = result.platforms.filter(isIOSPlatform);
   for (const platform of result.platforms || []) {
     if (platform.build) patchBuild(platform.build);
   }
