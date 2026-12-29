@@ -1,5 +1,5 @@
 #!name=TestFlight Relay（Loon 补丁版）
-#!desc=TestFlight 中转：Request 脚本中转、多账号索引合并和详情缓存。脚本已按 Loon 适配（转发改由脚本代发、$request 判定修正）。
+#!desc=TestFlight 中转：Request 脚本中转、多账号索引合并和详情缓存。脚本已按 Loon 适配并含兼容性行为修复（2026-12-29 真机验证）。需配合 Scripting 脚本 TestFlight魔法攻击-远程回环版（Tempoit/testflight-magic）使用。
 
 [Script]
 request if ${url} ~= /^http:\/\/tf-relay\.test(?::8799)?\//i then script("https://cdn.jsdelivr.net/gh/Tempoit/tf-relay-loon@main/TestFlight-Relay.js") with tag="TF-Relay", timeout=60, requires_body=true
