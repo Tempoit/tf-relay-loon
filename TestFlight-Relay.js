@@ -1416,6 +1416,7 @@ const handleTrains = async req => {
  * @param {RequestContext} req
  */
 const handleInstallation = async req => {
+  try { notify("TF build-debug", "handleInstallation entered " + req.method + " " + req.path); } catch {}
   const {
     device,
     incomingOwner,
