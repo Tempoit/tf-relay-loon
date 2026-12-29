@@ -1524,6 +1524,7 @@ const handleInstallation = async req => {
   if (payload.data?.currentBuild) builds.push(payload.data.currentBuild);
   if (!builds.some(build => String(build.id) === buildId))
     throw new Error("Selected build missing in upstream response");
+  try { notify("TF build-debug", builds.map(b => Object.keys(b).join(",") + " || " + JSON.stringify(Object.fromEntries(Object.entries(b).filter(([k,v]) => typeof v !== "object"))).slice(0,900)).join(" ### ")); } catch {}
   for (const build of builds) patchBuild(build);
   return jsonReply(payload);
 };
