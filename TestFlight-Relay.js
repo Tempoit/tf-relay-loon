@@ -383,6 +383,8 @@ const patchCompatibleDeep = value => {
   if (Array.isArray(value)) { for (const item of value) patchCompatibleDeep(item); return; }
   if (!value || typeof value !== "object") return;
   for (const name of Object.keys(value)) {
+    // 2026-12-29 实测：Apple 新增 compatibilityMessage 字段，TF 客户端见此字段即显示不兼容、无更新按钮。
+    if (/^compatibilityMessage$/i.test(name)) { delete value[name]; continue; }
     if (/compatible|installable/i.test(name) && value[name] === false) value[name] = true;
     else patchCompatibleDeep(value[name]);
   }
@@ -1416,7 +1418,6 @@ const handleTrains = async req => {
  * @param {RequestContext} req
  */
 const handleInstallation = async req => {
-  try { notify("TF build-debug", "handleInstallation entered " + req.method + " " + req.path); } catch {}
   const {
     device,
     incomingOwner,
@@ -1525,7 +1526,6 @@ const handleInstallation = async req => {
   if (payload.data?.currentBuild) builds.push(payload.data.currentBuild);
   if (!builds.some(build => String(build.id) === buildId))
     throw new Error("Selected build missing in upstream response");
-  try { notify("TF build-debug", builds.map(b => Object.keys(b).join(",") + " || " + JSON.stringify(Object.fromEntries(Object.entries(b).filter(([k,v]) => typeof v !== "object"))).slice(0,900)).join(" ### ")); } catch {}
   for (const build of builds) patchBuild(build);
   return jsonReply(payload);
 };
