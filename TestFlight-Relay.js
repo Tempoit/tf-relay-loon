@@ -377,6 +377,16 @@ const matchingDetail = (cache, etag) =>
 /**
  * @param {*} build
  */
+// 2026-12-29：Apple 改了兼容字段下发方式，旧四字段 patch 落空，iOS-only App 全显示不兼容。
+// 改为递归兜底：凡键名含 compatible/installable 且为 false 一律改 true，并无条件补齐四字段。
+const patchCompatibleDeep = value => {
+  if (Array.isArray(value)) { for (const item of value) patchCompatibleDeep(item); return; }
+  if (!value || typeof value !== "object") return;
+  for (const name of Object.keys(value)) {
+    if (/compatible|installable/i.test(name) && value[name] === false) value[name] = true;
+    else patchCompatibleDeep(value[name]);
+  }
+};
 const patchBuild = build => {
   if (!available(build)) return;
   for (const name of [
@@ -384,19 +394,18 @@ const patchBuild = build => {
     "platformCompatible",
     "hardwareCompatible",
     "osCompatible",
-  ]) {
-    if (build[name] === false) build[name] = true;
-  }
+  ]) build[name] = true;
+  patchCompatibleDeep(build);
 };
 /**
  * @param {*} detail
  */
 const patchDetail = detail => {
   const result = clone(detail);
-  if (detail.previouslyTested === true) return result;
   for (const platform of result.platforms || []) {
     if (platform.build) patchBuild(platform.build);
   }
+  patchCompatibleDeep(result);
   return result;
 };
 
