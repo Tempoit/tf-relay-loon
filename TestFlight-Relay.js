@@ -402,6 +402,15 @@ const patchBuild = build => {
  */
 const patchDetail = detail => {
   const result = clone(detail);
+  try {
+    for (const platform of result.platforms || []) {
+      console.log("[TF-Relay][compat-debug] platform=" + platform.name +
+        " platformKeys=" + Object.keys(platform).join(",") +
+        " buildKeys=" + (platform.build ? Object.keys(platform.build).join(",") : "none") +
+        " buildCompat=" + JSON.stringify(Object.fromEntries(Object.entries(platform.build || {}).filter(([k]) => /compat|install|device|family|platform|os/i.test(k)))));
+    }
+    console.log("[TF-Relay][compat-debug] detailKeys=" + Object.keys(result).join(","));
+  } catch (e) { console.log("[TF-Relay][compat-debug] log failed"); }
   for (const platform of result.platforms || []) {
     if (platform.build) patchBuild(platform.build);
   }
