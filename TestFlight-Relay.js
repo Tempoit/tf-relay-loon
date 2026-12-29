@@ -385,6 +385,8 @@ const matchingDetail = (cache, etag) =>
 const patchCompatibleDeep = value => {
   if (Array.isArray(value)) { for (const item of value) patchCompatibleDeep(item); return; }
   if (!value || typeof value !== "object") return;
+  // 无 iOS 平台的 App（如 tvOS-only）保持不兼容，出口补丁跳过其子树。
+  if (value.__relayKeepIncompatible) { delete value.__relayKeepIncompatible; return; }
   for (const name of Object.keys(value)) {
     // 2026-12-29 实测：Apple 新增 compatibilityMessage 字段，TF 客户端见此字段即显示不兼容、无更新按钮。
     if (/^compatibilityMessage$/i.test(name)) { delete value[name]; continue; }
@@ -1276,7 +1278,15 @@ const handleDetails = req => {
             ]
         )
         .find(Boolean);
-      if (original) output.push(clone(original));
+      if (original) {
+        const kept = clone(original);
+        kept.__relayKeepIncompatible = true;
+        for (const platform of kept.platforms || [])
+          if (platform.build)
+            for (const name of ["compatible", "platformCompatible", "hardwareCompatible", "osCompatible"])
+              platform.build[name] = false;
+        output.push(kept);
+      }
       continue;
     }
     selections[selectionKey] = {
