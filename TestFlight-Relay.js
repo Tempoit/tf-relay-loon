@@ -833,7 +833,10 @@ const refreshAccountDetails = async (req, indexes) => {
         req.contexts[owner].dsId,
         id
       );
-      if (matchingDetail(cached[logicalKey], indexes[owner].etags[id]))
+      // 2026-12-29：etag 不变时构建也可能已更新（Alma 旧构建假报更新），详情缓存加 1 小时 TTL。
+      const cachedDetail = cached[logicalKey];
+      if (matchingDetail(cachedDetail, indexes[owner].etags[id]) &&
+          cachedDetail.fetchedAt && Date.now() - cachedDetail.fetchedAt < 3600000)
         continue;
       if (!groups[owner]) groups[owner] = [];
       groups[owner].push({ id, appId: item.appId, logicalKey });
@@ -898,6 +901,7 @@ const refreshAccountDetails = async (req, indexes) => {
           indexVersion: indexes[result.owner].version,
           detail,
           buildChangedAt: changed ? Date.now() : previous?.buildChangedAt || 0,
+          fetchedAt: Date.now(),
         };
       }
     }
